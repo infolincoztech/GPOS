@@ -196,7 +196,7 @@ export default function Dashboard() {
               <p className="text-slate-500 text-sm font-medium">Based on recent orders</p>
             </div>
           </div>
-          <div className="flex-1 min-h-[300px]">
+          <div className="flex-1 min-h-[300px] w-full">
             {loading ? (
               <div className="w-full h-full bg-slate-50 rounded-2xl animate-pulse" />
             ) : stats.recentOrders.length === 0 ? (
@@ -204,7 +204,7 @@ export default function Dashboard() {
                 <p className="text-slate-400 font-bold">No orders yet — start selling!</p>
               </div>
             ) : (
-              <ResponsiveContainer width="100%" height="100%" minWidth={0} minHeight={240}>
+              <ResponsiveContainer width="100%" height={300}>
                 <AreaChart
                   data={stats.recentOrders.map((o: any) => ({
                     time: new Date(o.createdAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),

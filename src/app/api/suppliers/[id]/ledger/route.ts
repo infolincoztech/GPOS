@@ -1,6 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import { requireTenantUser } from "@/lib/auth";
+import {
+  formatLedgerDescription,
+  parseNonNegativeAmount,
+  roundMoney,
+} from "@/lib/supplier";
 
 export const dynamic = "force-dynamic";
 
@@ -13,6 +18,14 @@ export async function GET(
 
   const { id } = await params;
   try {
+    const supplier = await prisma.supplier.findFirst({
+      where: { id, tenantId: user.tenantId },
+      select: { id: true },
+    });
+    if (!supplier) {
+      return NextResponse.json({ error: "Supplier not found" }, { status: 404 });
+    }
+
     const ledger = await prisma.supplierLedger.findMany({
       where: {
         supplierId: id,
@@ -36,26 +49,88 @@ export async function POST(
 
   const { id } = await params;
   try {
-    const { amount, description } = await req.json();
-    const payAmt = parseFloat(amount);
+    const supplier = await prisma.supplier.findFirst({
+      where: { id, tenantId: user.tenantId },
+      select: { id: true },
+    });
+    if (!supplier) {
+      return NextResponse.json({ error: "Supplier not found" }, { status: 404 });
+    }
 
-    if (!payAmt || payAmt <= 0) {
-      return NextResponse.json({ error: "Valid payment amount is required" }, { status: 400 });
+    const { type = "PAYMENT", amount, paidAmount, description, invoiceNo, paymentMethod } =
+      await req.json();
+
+    const amt = parseNonNegativeAmount(amount);
+    if (amt === null || amt <= 0) {
+      return NextResponse.json({ error: "Valid positive amount is required" }, { status: 400 });
+    }
+
+    if (type === "PURCHASE") {
+      const paid = parseNonNegativeAmount(paidAmount);
+      if (paid === null) {
+        return NextResponse.json({ error: "Paid amount must be a valid non-negative number" }, { status: 400 });
+      }
+
+      const entries = await prisma.$transaction(async (tx) => {
+        const purchaseEntry = await tx.supplierLedger.create({
+          data: {
+            supplierId: id,
+            amount: amt,
+            type: "PURCHASE",
+            description: formatLedgerDescription(
+              description?.trim() || "Purchase from supplier",
+              { invoiceNo }
+            ),
+            tenantId: user.tenantId,
+          },
+        });
+
+        let paymentEntry = null;
+        if (paid > 0) {
+          paymentEntry = await tx.supplierLedger.create({
+            data: {
+              supplierId: id,
+              amount: -paid,
+              type: "PAYMENT",
+              description: formatLedgerDescription(
+                description?.trim() ? `Payment for ${description.trim()}` : "Payment on purchase",
+                { invoiceNo, paymentMethod }
+              ),
+              tenantId: user.tenantId,
+            },
+          });
+        }
+
+        return {
+          purchaseEntry,
+          paymentEntry,
+          remainingForBill: roundMoney(amt - paid),
+        };
+      });
+
+      return NextResponse.json(entries, { status: 201 });
+    }
+
+    if (type !== "PAYMENT") {
+      return NextResponse.json({ error: "Invalid ledger entry type" }, { status: 400 });
     }
 
     const ledgerEntry = await prisma.supplierLedger.create({
       data: {
         supplierId: id,
-        amount: -payAmt, // Negative amount representing a payment/debit that reduces our debt
+        amount: -amt,
         type: "PAYMENT",
-        description: description || "Payment made to supplier",
+        description: formatLedgerDescription(
+          description?.trim() || "Payment made to supplier",
+          { invoiceNo, paymentMethod }
+        ),
         tenantId: user.tenantId,
       },
     });
 
-    return NextResponse.json(ledgerEntry);
+    return NextResponse.json(ledgerEntry, { status: 201 });
   } catch (error: any) {
-    console.error("POST Supplier Payment Error:", error);
+    console.error("POST Supplier Ledger Error:", error);
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
 }

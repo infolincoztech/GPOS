@@ -12,10 +12,21 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ error: "Unauthorized: Please log in again." }, { status: 401 });
     }
 
-    const cacheKey = `tenant:${user.tenantId}:products`;
+    const lite = req.nextUrl.searchParams.get("lite") === "1";
+    const cacheKey = `tenant:${user.tenantId}:products${lite ? ":lite" : ""}`;
     const cached = getCached<any>(cacheKey);
     if (cached) {
       return NextResponse.json(cached);
+    }
+
+    if (lite) {
+      const products = await prisma.product.findMany({
+        where: { tenantId: user.tenantId, type: { not: "DEAL" } },
+        select: { id: true, name: true, costPrice: true },
+        orderBy: { name: "asc" },
+      });
+      setCached(cacheKey, products, 30000);
+      return NextResponse.json(products);
     }
 
     const products = await prisma.product.findMany({

@@ -26,7 +26,8 @@ import {
   PanelLeft,
   Wallet,
   WifiOff,
-  RefreshCw
+  RefreshCw,
+  Truck
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -39,6 +40,7 @@ const sidebarItems = [
   { icon: ShoppingCart, label: "POS", href: "/dashboard/pos", moduleId: "POS_BASIC" },
   { icon: History, label: "Sales", href: "/dashboard/orders", moduleId: "POS_BASIC" },
   { icon: Package, label: "Inventory", href: "/dashboard/inventory", moduleId: "POS_BASIC" },
+  { icon: Truck, label: "Suppliers", href: "/dashboard/suppliers", moduleId: "POS_BASIC" },
   { icon: Utensils, label: "Restaurant & Cafe", href: "/dashboard/restaurant", moduleId: ["RESTAURANT_PRO", "BAKERY_PRO"] },
   { icon: Dumbbell, label: "Gym & Fitness", href: "/dashboard/gym", moduleId: "GYM_FITNESS_PRO" },
   { icon: Users, label: "Customers", href: "/dashboard/customers", moduleId: "CRM_LOYALTY" },

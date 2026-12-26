@@ -27,25 +27,13 @@ const getPool = () => {
   const pool = new pg.Pool({
     connectionString,
     ssl: { rejectUnauthorized: false },
-    max: 15,
-    min: 3,
-    idleTimeoutMillis: 300000,
+    max: 5,
+    min: 0,
+    idleTimeoutMillis: 15000,
     connectionTimeoutMillis: 10000,
     keepAlive: true,
     keepAliveInitialDelayMillis: 10000,
   });
-
-  // Pre-warm 3 connections in the background so requests don't wait for cold TLS handshakes
-  Promise.all(
-    [1, 2, 3].map(async () => {
-      try {
-        const client = await pool.connect();
-        client.release();
-      } catch {
-        // Ignore background warmup errors
-      }
-    })
-  );
 
   globalThis.pgPool = pool;
   return pool;

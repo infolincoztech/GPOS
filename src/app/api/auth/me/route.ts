@@ -19,7 +19,12 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const decoded: any = jwt.verify(token, JWT_SECRET);
+    let decoded: any;
+    try {
+      decoded = jwt.verify(token, JWT_SECRET);
+    } catch {
+      return NextResponse.json({ error: "Invalid token" }, { status: 401 });
+    }
     const cacheKey = `user:${decoded.id}`;
     const cachedUser = getCached<any>(cacheKey);
 
@@ -93,6 +98,7 @@ export async function GET(req: NextRequest) {
       })
     );
   } catch (error) {
-    return NextResponse.json({ error: "Invalid token" }, { status: 401 });
+    console.error("GET /api/auth/me error:", error);
+    return NextResponse.json({ error: "Failed to load user profile" }, { status: 500 });
   }
 }

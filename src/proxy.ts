@@ -16,6 +16,7 @@ const MODULE_ROUTES: Record<string, string> = {
   "/dashboard/pos": "POS_BASIC",
   "/dashboard/orders": "POS_BASIC",
   "/dashboard/inventory": "POS_BASIC",
+  "/dashboard/suppliers": "POS_BASIC",
   "/dashboard/restaurant": "RESTAURANT_PRO",
   "/dashboard/customers": "CRM_LOYALTY",
   "/dashboard/hr": "HR_PAYROLL",

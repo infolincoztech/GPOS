@@ -73,6 +73,7 @@ export async function GET(req: NextRequest) {
 
     return NextResponse.json(payload);
   } catch (error) {
+    console.error("GET /api/stats error:", error);
     return NextResponse.json({ error: "Failed to fetch stats" }, { status: 500 });
   }
 }
