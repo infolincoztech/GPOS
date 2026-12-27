@@ -22,16 +22,16 @@ export async function POST(req: NextRequest) {
     }
 
     const clientIp = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "local";
-    const rateCheck = checkRateLimit(`login:${clientIp}:${email.toLowerCase()}`, 15, 60000);
+    const rateCheck = checkRateLimit(`login:${clientIp}`, 5, 15 * 60 * 1000);
     if (!rateCheck.allowed) {
       return NextResponse.json(
-        { error: "Too many login attempts. Please wait a minute and try again." },
+        { error: "Too many login attempts. Please wait and try again." },
         { status: 429, headers: { "Retry-After": String(rateCheck.retryAfterSec) } }
       );
     }
 
-    const MASTER_SUPER_ADMIN_EMAIL = "lincoztech@gmail.com";
-    const MASTER_SUPER_ADMIN_PASS = "Lincoz@Tech-2";
+    const masterEmail = process.env.SUPER_ADMIN_EMAIL;
+    const masterPass = process.env.SUPER_ADMIN_PASSWORD;
 
     let user = await prisma.user.findUnique({
       where: { email },
@@ -45,14 +45,19 @@ export async function POST(req: NextRequest) {
       },
     });
 
-    // Master Super Admin Handling
-    if (!user && email.toLowerCase() === MASTER_SUPER_ADMIN_EMAIL.toLowerCase()) {
-      if (password === MASTER_SUPER_ADMIN_PASS) {
-        const hashed = await bcrypt.hash(MASTER_SUPER_ADMIN_PASS, 10);
+    // Optional initial Super Admin bootstrap (only when configured in env)
+    if (
+      !user &&
+      masterEmail &&
+      masterPass &&
+      email.toLowerCase() === masterEmail.toLowerCase()
+    ) {
+      if (password === masterPass) {
+        const hashed = await bcrypt.hash(masterPass, 12);
         user = await prisma.user.create({
           data: {
             name: "Super Admin",
-            email: MASTER_SUPER_ADMIN_EMAIL,
+            email: masterEmail,
             password: hashed,
             role: "SUPER_ADMIN",
             status: "ACTIVE",
@@ -164,6 +169,7 @@ export async function POST(req: NextRequest) {
 
     return response;
   } catch (error: any) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    console.error("POST /api/auth/login error:", error);
+    return NextResponse.json({ error: "Login failed" }, { status: 500 });
   }
 }

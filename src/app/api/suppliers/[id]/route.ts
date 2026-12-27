@@ -79,7 +79,7 @@ export async function PATCH(
     return NextResponse.json(updated);
   } catch (error: any) {
     console.error("PATCH Supplier Error:", error);
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    return NextResponse.json({ error: "Failed to update supplier" }, { status: 500 });
   }
 }
 
@@ -104,6 +104,6 @@ export async function DELETE(
     return NextResponse.json({ success: true });
   } catch (error: any) {
     console.error("DELETE Supplier Error:", error);
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    return NextResponse.json({ error: "Failed to delete supplier" }, { status: 500 });
   }
 }

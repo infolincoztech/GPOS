@@ -5,7 +5,7 @@ import bcrypt from "bcryptjs";
 
 export const dynamic = "force-dynamic";
 
-const JWT_SECRET = process.env.JWT_SECRET || "licoz_pos_jwt_super_secret_2026_xK9mP3qR7vN2wL8";
+const JWT_SECRET = process.env.JWT_SECRET!;
 
 // SUPER_ADMIN email is locked — cannot be created via this API
 const LOCKED_SUPER_ADMIN_EMAIL = "lincoztech@gmail.com";
@@ -95,7 +95,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Email already in use" }, { status: 409 });
     }
 
-    const hashed = await bcrypt.hash(password, 10);
+    const hashed = await bcrypt.hash(password, 12);
 
     const user = await prisma.user.create({
       data: {

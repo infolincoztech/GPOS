@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { toast } from "sonner";
+import { escapeHtml } from "@/lib/utils";
 import axios from "axios";
 import { cn } from "@/lib/utils";
 
@@ -59,13 +60,13 @@ export default function KitchenKDSPage() {
     
     let itemsHtml = order.items.map((it: any) => `
       <div class="row">
-        <span class="item-qty">${it.quantity} x</span>
-        <span class="item-name">${it.product?.name || "Product"} ${it.notes ? `(${it.notes})` : ""}</span>
+        <span class="item-qty">${escapeHtml(it.quantity)} x</span>
+        <span class="item-name">${escapeHtml(it.product?.name || "Product")} ${it.notes ? `(${escapeHtml(it.notes)})` : ""}</span>
       </div>
     `).join("");
 
     win.document.write(`
-      <html><head><title>KOT - ${order.orderNumber}</title>
+      <html><head><title>KOT - ${escapeHtml(order.orderNumber)}</title>
       <style>
         @page { margin: 0; }
         body { 
@@ -89,11 +90,11 @@ export default function KitchenKDSPage() {
         <div class="center">
           <div class="title">KITCHEN TICKET</div>
           <div class="meta-info">
-            Order: <span class="bold">${order.orderNumber}</span><br/>
-            Time: ${new Date(order.createdAt).toLocaleString()}<br/>
-            Type: <span class="bold">${order.orderType.replace("_", " ")}</span>
-            ${order.orderType === "DINE_IN" && order.table ? `<br/>Location: <span class="bold">TABLE ${order.table.name}</span>` : ""}
-            ${order.orderType === "DELIVERY" && order.notes ? `<br/>Address: <span class="bold">${order.notes.replace(/\n/g, ", ")}</span>` : ""}
+            Order: <span class="bold">${escapeHtml(order.orderNumber)}</span><br/>
+            Time: ${escapeHtml(new Date(order.createdAt).toLocaleString())}<br/>
+            Type: <span class="bold">${escapeHtml(String(order.orderType || "").replace("_", " "))}</span>
+            ${order.orderType === "DINE_IN" && order.table ? `<br/>Location: <span class="bold">TABLE ${escapeHtml(order.table.name)}</span>` : ""}
+            ${order.orderType === "DELIVERY" && order.notes ? `<br/>Address: <span class="bold">${escapeHtml(String(order.notes).replace(/\n/g, ", "))}</span>` : ""}
           </div>
         </div>
         

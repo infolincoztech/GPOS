@@ -1,7 +1,13 @@
 import { NextRequest } from "next/server";
 import jwt from "jsonwebtoken";
 
-const JWT_SECRET = process.env.JWT_SECRET || "licoz_pos_jwt_super_secret_2026_xK9mP3qR7vN2wL8";
+export function getJwtSecret(): string {
+  const secret = process.env.JWT_SECRET;
+  if (!secret) {
+    throw new Error("JWT_SECRET environment variable is required.");
+  }
+  return secret;
+}
 
 export function getAuthUser(req: NextRequest): any | null {
   const cookieToken = req.cookies.get("token")?.value;
@@ -11,7 +17,7 @@ export function getAuthUser(req: NextRequest): any | null {
   const token = cookieToken || headerToken;
   if (!token) return null;
   try {
-    return jwt.verify(token, JWT_SECRET) as any;
+    return jwt.verify(token, getJwtSecret()) as any;
   } catch {
     return null;
   }

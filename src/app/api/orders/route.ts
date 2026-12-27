@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import jwt from "jsonwebtoken";
+import { z } from "zod";
 import {
   getCached,
   setCached,
@@ -12,7 +13,31 @@ import { checkRateLimit } from "@/lib/rate-limit";
 
 export const dynamic = "force-dynamic";
 
-const JWT_SECRET = process.env.JWT_SECRET || "licoz_pos_jwt_super_secret_2026_xK9mP3qR7vN2wL8";
+const JWT_SECRET = process.env.JWT_SECRET!;
+
+const orderItemSchema = z.object({
+  productId: z.string().min(1),
+  quantity: z.coerce.number().int().positive().max(100000),
+  price: z.coerce.number().min(0).max(100000000),
+  notes: z.string().max(500).nullable().optional(),
+});
+
+const createOrderSchema = z.object({
+  items: z.array(orderItemSchema).min(1).max(500),
+  totalAmount: z.coerce.number().min(0).max(100000000),
+  paymentMethod: z.string().min(1).max(50),
+  customerId: z.string().nullable().optional(),
+  discount: z.coerce.number().min(0).max(100000000).optional(),
+  tax: z.coerce.number().min(0).max(100000000).optional(),
+  deliveryCharges: z.coerce.number().min(0).max(100000000).optional(),
+  orderType: z.string().max(50).optional(),
+  tableId: z.string().nullable().optional(),
+  riderName: z.string().max(120).nullable().optional(),
+  notes: z.string().max(1000).nullable().optional(),
+  status: z.enum(["PENDING", "PREPARING", "READY", "COMPLETED", "CANCELLED"]).optional(),
+  paymentStatus: z.enum(["UNPAID", "PARTIAL", "PAID", "REFUNDED"]).optional(),
+  specialInstructions: z.string().max(1000).nullable().optional(),
+});
 
 function escapeRegExp(str: string) {
   return str.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -174,7 +199,8 @@ export async function GET(req: NextRequest) {
     setCached(cacheKey, payload, 15000);
     return NextResponse.json(payload);
   } catch (error: any) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    console.error("GET /api/orders error:", error);
+    return NextResponse.json({ error: "Failed to load orders" }, { status: 500 });
   }
 }
 
@@ -202,7 +228,14 @@ export async function POST(req: NextRequest) {
       return NextResponse.json(existingResponse);
     }
 
-    const body = await req.json();
+    const parsed = createOrderSchema.safeParse(await req.json());
+    if (!parsed.success) {
+      return NextResponse.json(
+        { error: "Invalid order payload", issues: parsed.error.flatten().fieldErrors },
+        { status: 400 }
+      );
+    }
+
     const {
       items,
       totalAmount,
@@ -218,7 +251,7 @@ export async function POST(req: NextRequest) {
       status,
       paymentStatus,
       specialInstructions,
-    } = body;
+    } = parsed.data;
 
     // Get the user's branch
     const user = await prisma.user.findUnique({
@@ -231,21 +264,38 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "No branch found for this user" }, { status: 400 });
     }
 
-    // 3. Batch-fetch all referenced products in a SINGLE query (eliminates N+1 queries inside transaction)
-    const productIds = Array.from(new Set<string>((items || []).map((i: any) => i.productId)));
+    // Verify optional customer & table belong to this tenant
+    if (customerId) {
+      const cust = await prisma.customer.findFirst({ where: { id: customerId, tenantId }, select: { id: true } });
+      if (!cust) return NextResponse.json({ error: "Customer not found" }, { status: 400 });
+    }
+    const cleanTableId = tableId && tableId !== "none" && tableId !== "" ? tableId : null;
+    if (cleanTableId) {
+      const tbl = await prisma.table.findFirst({
+        where: { id: cleanTableId, branch: { tenantId } },
+        select: { id: true },
+      });
+      if (!tbl) return NextResponse.json({ error: "Table not found" }, { status: 400 });
+    }
+
+    // 3. Batch-fetch all referenced products scoped to tenant (eliminates N+1 and cross-tenant IDOR)
+    const productIds = Array.from(new Set<string>(items.map((i) => i.productId)));
     const productsList = await prisma.product.findMany({
-      where: { id: { in: productIds } },
+      where: { id: { in: productIds }, tenantId },
       include: { dealItems: { include: { product: true } } },
     });
+    if (productsList.length !== productIds.length) {
+      return NextResponse.json({ error: "One or more products were not found" }, { status: 400 });
+    }
     const productMap = new Map<string, any>(productsList.map((p) => [p.id, p]));
 
     const result = await prisma.$transaction(async (tx: any) => {
       const order = await tx.order.create({
         data: {
-          totalAmount: parseFloat(totalAmount),
-          discount: parseFloat(discount) || 0,
-          tax: parseFloat(tax) || 0,
-          deliveryCharges: parseFloat(deliveryCharges) || 0,
+          totalAmount,
+          discount: discount ?? 0,
+          tax: tax ?? 0,
+          deliveryCharges: deliveryCharges ?? 0,
           specialInstructions: specialInstructions || null,
           paymentMethod,
           orderType: orderType || "RETAIL",
@@ -257,7 +307,7 @@ export async function POST(req: NextRequest) {
           tenantId,
           branchId,
           customerId: customerId || null,
-          tableId: tableId && tableId !== "none" && tableId !== "" ? tableId : null,
+          tableId: cleanTableId,
           items: {
             create: items.map((item: any) => ({
               productId: item.productId,
@@ -280,7 +330,7 @@ export async function POST(req: NextRequest) {
 
             if (!actualProductId && di.categoryId) {
               const catProds = await tx.product.findMany({
-                where: { categoryId: di.categoryId },
+                where: { categoryId: di.categoryId, tenantId },
               });
               for (const p of catProds) {
                 if (item.notes && item.notes.toLowerCase().includes(p.name.toLowerCase())) {
@@ -345,6 +395,7 @@ export async function POST(req: NextRequest) {
     invalidateTenantCache(tenantId);
     return NextResponse.json(result);
   } catch (error: any) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    console.error("POST /api/orders error:", error);
+    return NextResponse.json({ error: "Failed to create order" }, { status: 500 });
   }
 }

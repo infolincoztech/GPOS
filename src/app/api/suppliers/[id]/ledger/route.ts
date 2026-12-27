@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { z } from "zod";
 import prisma from "@/lib/prisma";
 import { requireTenantUser } from "@/lib/auth";
 import {
@@ -6,6 +7,15 @@ import {
   parseNonNegativeAmount,
   roundMoney,
 } from "@/lib/supplier";
+
+const ledgerEntrySchema = z.object({
+  type: z.enum(["PAYMENT", "PURCHASE"]).optional().default("PAYMENT"),
+  amount: z.coerce.number().positive().max(100000000),
+  paidAmount: z.union([z.number(), z.string()]).optional().nullable(),
+  description: z.string().trim().max(500).optional().nullable(),
+  invoiceNo: z.string().trim().max(100).optional().nullable(),
+  paymentMethod: z.string().trim().max(50).optional().nullable(),
+});
 
 export const dynamic = "force-dynamic";
 
@@ -57,13 +67,16 @@ export async function POST(
       return NextResponse.json({ error: "Supplier not found" }, { status: 404 });
     }
 
-    const { type = "PAYMENT", amount, paidAmount, description, invoiceNo, paymentMethod } =
-      await req.json();
-
-    const amt = parseNonNegativeAmount(amount);
-    if (amt === null || amt <= 0) {
-      return NextResponse.json({ error: "Valid positive amount is required" }, { status: 400 });
+    const parsed = ledgerEntrySchema.safeParse(await req.json());
+    if (!parsed.success) {
+      return NextResponse.json(
+        { error: "Invalid ledger entry", issues: parsed.error.flatten().fieldErrors },
+        { status: 400 }
+      );
     }
+
+    const { type, amount, paidAmount, description, invoiceNo, paymentMethod } = parsed.data;
+    const amt = roundMoney(amount);
 
     if (type === "PURCHASE") {
       const paid = parseNonNegativeAmount(paidAmount);
@@ -131,6 +144,6 @@ export async function POST(
     return NextResponse.json(ledgerEntry, { status: 201 });
   } catch (error: any) {
     console.error("POST Supplier Ledger Error:", error);
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    return NextResponse.json({ error: "Failed to save ledger entry" }, { status: 500 });
   }
 }

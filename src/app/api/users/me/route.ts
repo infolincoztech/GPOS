@@ -5,7 +5,7 @@ import bcrypt from "bcryptjs";
 
 export const dynamic = "force-dynamic";
 
-const JWT_SECRET = process.env.JWT_SECRET || "licoz_pos_jwt_super_secret_2026_xK9mP3qR7vN2wL8";
+const JWT_SECRET = process.env.JWT_SECRET!;
 
 function getAuth(req: NextRequest) {
   const token = req.cookies.get("token")?.value;
@@ -40,7 +40,7 @@ export async function PATCH(req: NextRequest) {
       if (newPassword.length < 6) {
         return NextResponse.json({ error: "New password must be at least 6 characters" }, { status: 400 });
       }
-      updateData.password = await bcrypt.hash(newPassword, 10);
+      updateData.password = await bcrypt.hash(newPassword, 12);
     }
 
     const updated = await prisma.user.update({

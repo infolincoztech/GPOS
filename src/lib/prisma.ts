@@ -13,8 +13,11 @@ const getPool = () => {
   let connectionString =
     process.env.POSTGRES_PRISMA_URL ||
     process.env.POSTGRES_URL ||
-    process.env.DATABASE_URL ||
-    "postgres://postgres.tanulkkpalanmiosroxp:O2zgnKEyRO9B5jQg@aws-1-us-east-1.pooler.supabase.com:6543/postgres?sslmode=require&pgbouncer=true";
+    process.env.DATABASE_URL;
+
+  if (!connectionString) {
+    throw new Error("DATABASE_URL (or POSTGRES_PRISMA_URL / POSTGRES_URL) environment variable is required.");
+  }
 
   connectionString = connectionString
     .replace(/([?&])sslmode=[^&]*/g, "$1")

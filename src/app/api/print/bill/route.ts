@@ -1,10 +1,16 @@
 import { NextRequest, NextResponse } from "next/server";
 import net from "net";
 import prisma from "@/lib/prisma";
+import { requireTenantUser } from "@/lib/auth";
+import { isValidPrinterAddress } from "@/lib/printer";
 
 export const dynamic = "force-dynamic";
 
 export async function POST(req: NextRequest) {
+  const user = requireTenantUser(req);
+  if (!user) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
   try {
     const { 
       ip, 
@@ -12,17 +18,17 @@ export async function POST(req: NextRequest) {
       orderId 
     } = await req.json();
 
-    if (!ip) {
-      return NextResponse.json({ error: "No printer IP configured." }, { status: 400 });
+    if (!isValidPrinterAddress(ip, port)) {
+      return NextResponse.json({ error: "Valid private LAN printer IP and port are required." }, { status: 400 });
     }
 
     if (!orderId) {
       return NextResponse.json({ error: "No order ID provided." }, { status: 400 });
     }
 
-    // Fetch complete order details with tenant, user, customer, table, and items
-    const order = await prisma.order.findUnique({
-      where: { id: orderId },
+    // Fetch complete order details scoped to caller's tenant
+    const order = await prisma.order.findFirst({
+      where: { id: orderId, tenantId: user.tenantId },
       include: {
         items: {
           include: {
@@ -200,6 +206,6 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ success: true });
   } catch (error: any) {
     console.error("TCP Cashier Print Error:", error);
-    return NextResponse.json({ error: error.message || "Failed to connect to cashier printer" }, { status: 500 });
+    return NextResponse.json({ error: "Failed to connect to cashier printer" }, { status: 500 });
   }
 }

@@ -1,8 +1,13 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { jwtVerify } from "jose";
+import { checkRateLimit } from "@/lib/rate-limit";
 
-const JWT_SECRET = process.env.JWT_SECRET || "licoz_pos_jwt_super_secret_2026_xK9mP3qR7vN2wL8";
+function getProxyJwtSecret(): Uint8Array | null {
+  const s = process.env.JWT_SECRET;
+  if (!s) return null;
+  return new TextEncoder().encode(s);
+}
 
 const ADMIN_ROUTES = [
   "/admin-dashboard",
@@ -30,6 +35,22 @@ export async function proxy(request: NextRequest) {
   const token = request.cookies.get("token")?.value;
   const { pathname } = request.nextUrl;
 
+  // Global API rate limit: 60 requests/min per IP (auth & upload routes enforce stricter limits)
+  if (pathname.startsWith("/api/")) {
+    const clientIp =
+      request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
+      request.headers.get("x-real-ip") ||
+      "local";
+    const rate = checkRateLimit(`api:${clientIp}`, 60, 60000);
+    if (!rate.allowed) {
+      return NextResponse.json(
+        { error: "Too many requests. Please slow down and try again." },
+        { status: 429, headers: { "Retry-After": String(rate.retryAfterSec) } }
+      );
+    }
+    return NextResponse.next();
+  }
+
   const isAuthEntryRoute = pathname === "/" || pathname === "/login";
   const isAdminRoute = ADMIN_ROUTES.some((r) => pathname.startsWith(r));
   const isDashboardRoute = pathname.startsWith("/dashboard");
@@ -40,7 +61,8 @@ export async function proxy(request: NextRequest) {
       return NextResponse.next();
     }
     try {
-      const secret = new TextEncoder().encode(JWT_SECRET);
+      const secret = getProxyJwtSecret();
+      if (!secret) return NextResponse.next();
       const { payload } = await jwtVerify(token, secret);
       const role = payload.role as string;
       const status = payload.status as string;
@@ -72,7 +94,10 @@ export async function proxy(request: NextRequest) {
   }
 
   try {
-    const secret = new TextEncoder().encode(JWT_SECRET);
+    const secret = getProxyJwtSecret();
+    if (!secret) {
+      return NextResponse.redirect(new URL("/login", request.url));
+    }
     const { payload } = await jwtVerify(token, secret);
     const role = payload.role as string;
 
@@ -125,6 +150,7 @@ export const config = {
   matcher: [
     "/",
     "/login",
+    "/api/:path*",
     "/admin-dashboard/:path*",
     "/tenants/:path*",
     "/modules/:path*",

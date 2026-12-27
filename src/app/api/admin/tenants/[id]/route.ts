@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
+import { requireSuperAdmin } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 
@@ -8,6 +9,9 @@ export async function GET(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  if (!requireSuperAdmin(req)) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
   try {
     const { id } = await params;
     const tenant = await prisma.tenant.findUnique({
@@ -21,7 +25,8 @@ export async function GET(
     });
     return NextResponse.json(tenant);
   } catch (error: any) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    console.error("GET /api/admin/tenants/[id] error:", error);
+    return NextResponse.json({ error: "Failed to load tenant" }, { status: 500 });
   }
 }
 
@@ -30,6 +35,9 @@ export async function PATCH(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  if (!requireSuperAdmin(req)) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
   try {
     const { id } = await params;
     const body = await req.json();
@@ -166,7 +174,7 @@ export async function PATCH(
     return NextResponse.json(updatedTenant);
   } catch (error: any) {
     console.error("PATCH tenant error:", error);
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    return NextResponse.json({ error: "Failed to update tenant" }, { status: 500 });
   }
 }
 
@@ -175,6 +183,9 @@ export async function DELETE(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  if (!requireSuperAdmin(req)) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
   try {
     const { id } = await params;
 
@@ -234,6 +245,6 @@ export async function DELETE(
     return NextResponse.json({ message: "Business deleted permanently" });
   } catch (error: any) {
     console.error("DELETE tenant error:", error);
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    return NextResponse.json({ error: "Failed to delete tenant" }, { status: 500 });
   }
 }

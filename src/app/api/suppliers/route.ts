@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { z } from "zod";
 import prisma from "@/lib/prisma";
 import { requireTenantUser } from "@/lib/auth";
 import {
@@ -6,6 +7,18 @@ import {
   parseNonNegativeAmount,
   summarizeSupplierLedger,
 } from "@/lib/supplier";
+
+const createSupplierSchema = z.object({
+  name: z.string().trim().min(1).max(200),
+  contact: z.string().trim().max(100).optional().nullable(),
+  email: z.union([z.string().trim().email().max(254), z.literal("")]).optional().nullable(),
+  address: z.string().trim().max(500).optional().nullable(),
+  initialAmount: z.union([z.number(), z.string()]).optional().nullable(),
+  initialPaid: z.union([z.number(), z.string()]).optional().nullable(),
+  invoiceNo: z.string().trim().max(100).optional().nullable(),
+  initialDescription: z.string().trim().max(500).optional().nullable(),
+  paymentMethod: z.string().trim().max(50).optional().nullable(),
+});
 
 export const dynamic = "force-dynamic";
 
@@ -44,8 +57,16 @@ export async function POST(req: NextRequest) {
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   try {
+    const parsed = createSupplierSchema.safeParse(await req.json());
+    if (!parsed.success) {
+      return NextResponse.json(
+        { error: "Invalid supplier details", issues: parsed.error.flatten().fieldErrors },
+        { status: 400 }
+      );
+    }
+
     const {
-      name,
+      name: cleanName,
       contact,
       email,
       address,
@@ -54,12 +75,7 @@ export async function POST(req: NextRequest) {
       invoiceNo,
       initialDescription,
       paymentMethod,
-    } = await req.json();
-
-    const cleanName = typeof name === "string" ? name.trim() : "";
-    if (!cleanName) {
-      return NextResponse.json({ error: "Supplier name is required" }, { status: 400 });
-    }
+    } = parsed.data;
 
     const bought = parseNonNegativeAmount(initialAmount);
     const paid = parseNonNegativeAmount(initialPaid);
@@ -121,6 +137,6 @@ export async function POST(req: NextRequest) {
     return NextResponse.json(result, { status: 201 });
   } catch (error: any) {
     console.error("POST Supplier Error:", error);
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    return NextResponse.json({ error: "Failed to create supplier" }, { status: 500 });
   }
 }

@@ -1,10 +1,16 @@
 import { NextRequest, NextResponse } from "next/server";
 import net from "net";
 import prisma from "@/lib/prisma";
+import { requireTenantUser } from "@/lib/auth";
+import { isValidPrinterAddress } from "@/lib/printer";
 
 export const dynamic = "force-dynamic";
 
 export async function POST(req: NextRequest) {
+  const user = requireTenantUser(req);
+  if (!user) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
   try {
     const { 
       ip, 
@@ -17,8 +23,8 @@ export async function POST(req: NextRequest) {
       specialInstructions: reqSpecialInstructions 
     } = await req.json();
 
-    if (!ip) {
-      return NextResponse.json({ error: "No printer IP configured." }, { status: 400 });
+    if (!isValidPrinterAddress(ip, port)) {
+      return NextResponse.json({ error: "Valid private LAN printer IP and port are required." }, { status: 400 });
     }
 
     let itemsToPrint: any[] = [];
@@ -29,9 +35,9 @@ export async function POST(req: NextRequest) {
     let dbItemsRaw: any[] = [];
 
     if (orderId) {
-      // Fetch order with only items not yet printed to kitchen
-      const order = await prisma.order.findUnique({
-        where: { id: orderId },
+      // Fetch order scoped to caller's tenant with only items not yet printed
+      const order = await prisma.order.findFirst({
+        where: { id: orderId, tenantId: user.tenantId },
         include: {
           items: {
             where: { printed: false },
@@ -147,6 +153,6 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ success: true });
   } catch (error: any) {
     console.error("TCP Kitchen Print Error:", error);
-    return NextResponse.json({ error: error.message || "Failed to connect to printer" }, { status: 500 });
+    return NextResponse.json({ error: "Failed to connect to printer" }, { status: 500 });
   }
 }

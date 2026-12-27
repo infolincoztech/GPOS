@@ -5,7 +5,7 @@ import { invalidateTenantCache } from "@/lib/cache";
 
 export const dynamic = "force-dynamic";
 
-const JWT_SECRET = process.env.JWT_SECRET || "licoz_pos_jwt_super_secret_2026_xK9mP3qR7vN2wL8";
+const JWT_SECRET = process.env.JWT_SECRET!;
 
 // GET today's sales summary for the End of Day report
 export async function GET(req: NextRequest) {

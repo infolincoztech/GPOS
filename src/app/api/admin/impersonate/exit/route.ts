@@ -1,16 +1,20 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import jwt from "jsonwebtoken";
+import { getAuthUser, getJwtSecret } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 
-const JWT_SECRET = process.env.JWT_SECRET || "licoz_pos_jwt_super_secret_2026_xK9mP3qR7vN2wL8";
-const MASTER_SUPER_ADMIN_EMAIL = "lincoztech@gmail.com";
-
 async function handleExitImpersonation(req: NextRequest) {
-  let superAdminUser = await prisma.user.findUnique({
-    where: { email: MASTER_SUPER_ADMIN_EMAIL },
-  });
+  const currentUser = getAuthUser(req);
+  if (!currentUser || (!currentUser.isImpersonated && currentUser.role !== "SUPER_ADMIN")) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  const targetEmail = currentUser.impersonatorEmail || process.env.SUPER_ADMIN_EMAIL;
+  let superAdminUser = targetEmail
+    ? await prisma.user.findFirst({ where: { email: targetEmail, role: "SUPER_ADMIN" } })
+    : null;
 
   if (!superAdminUser) {
     superAdminUser = await prisma.user.findFirst({
@@ -18,14 +22,18 @@ async function handleExitImpersonation(req: NextRequest) {
     });
   }
 
+  if (!superAdminUser) {
+    return NextResponse.json({ error: "Super admin account not found" }, { status: 404 });
+  }
+
   const superToken = jwt.sign(
     {
-      id: superAdminUser?.id || "super-admin-master-id",
-      email: MASTER_SUPER_ADMIN_EMAIL,
+      id: superAdminUser.id,
+      email: superAdminUser.email,
       role: "SUPER_ADMIN",
       status: "ACTIVE",
     },
-    JWT_SECRET,
+    getJwtSecret(),
     { expiresIn: "1d" }
   );
 
@@ -33,9 +41,13 @@ async function handleExitImpersonation(req: NextRequest) {
     ? NextResponse.redirect(new URL("/tenants", req.url))
     : NextResponse.json({ success: true, redirectUrl: "/tenants" });
 
+  const isHttps =
+    req.nextUrl.protocol === "https:" ||
+    req.headers.get("x-forwarded-proto") === "https";
+
   response.cookies.set("token", superToken, {
     httpOnly: true,
-    secure: true,
+    secure: isHttps,
     sameSite: "strict",
     maxAge: 60 * 60 * 24,
     path: "/",

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { randomUUID } from "crypto";
 import { requireTenantUser } from "@/lib/auth";
+import { checkRateLimit } from "@/lib/rate-limit";
 
 export const dynamic = "force-dynamic";
 
@@ -19,6 +20,15 @@ export async function POST(req: NextRequest) {
   const user = requireTenantUser(req);
   if (!user) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  const clientIp = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || user.id;
+  const rateCheck = checkRateLimit(`upload:${clientIp}`, 5, 60000);
+  if (!rateCheck.allowed) {
+    return NextResponse.json(
+      { error: "Too many uploads. Please wait a minute and try again." },
+      { status: 429, headers: { "Retry-After": String(rateCheck.retryAfterSec) } }
+    );
   }
 
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL?.replace(/\/+$/, "");
@@ -115,6 +125,6 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ url }, { status: 201 });
   } catch (error: any) {
     console.error("POST /api/upload error:", error);
-    return NextResponse.json({ error: error.message || "Upload failed." }, { status: 500 });
+    return NextResponse.json({ error: "Upload failed." }, { status: 500 });
   }
 }

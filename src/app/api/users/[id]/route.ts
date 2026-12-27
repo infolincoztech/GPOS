@@ -5,7 +5,7 @@ import bcrypt from "bcryptjs";
 
 export const dynamic = "force-dynamic";
 
-const JWT_SECRET = process.env.JWT_SECRET || "licoz_pos_jwt_super_secret_2026_xK9mP3qR7vN2wL8";
+const JWT_SECRET = process.env.JWT_SECRET!;
 const LOCKED_SUPER_ADMIN_EMAIL = "lincoztech@gmail.com";
 
 const ASSIGNABLE_ROLES = [
@@ -47,7 +47,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     if (userRole !== undefined) updateData.role = userRole;
     if (status !== undefined) updateData.status = status;
     if (branchId !== undefined) updateData.branchId = branchId || null;
-    if (password) updateData.password = await bcrypt.hash(password, 10);
+    if (password) updateData.password = await bcrypt.hash(password, 12);
 
     const whereCondition: any = { id };
     if (decoded.role !== "SUPER_ADMIN") {

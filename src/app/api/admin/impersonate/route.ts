@@ -1,11 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import jwt from "jsonwebtoken";
-import { getAuthUser } from "@/lib/auth";
+import { getAuthUser, getJwtSecret } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
-
-const JWT_SECRET = process.env.JWT_SECRET || "licoz_pos_jwt_super_secret_2026_xK9mP3qR7vN2wL8";
 
 async function handleImpersonate(req: NextRequest, tenantId: string) {
   const currentUser = getAuthUser(req);
@@ -56,9 +54,9 @@ async function handleImpersonate(req: NextRequest, tenantId: string) {
       status: "ACTIVE",
       modules: moduleNames,
       isImpersonated: true,
-      impersonatorEmail: currentUser.email || "lincoztech@gmail.com",
+      impersonatorEmail: currentUser.email,
     },
-    JWT_SECRET,
+    getJwtSecret(),
     { expiresIn: "8h" }
   );
 
@@ -94,6 +92,7 @@ export async function POST(req: NextRequest) {
     }
     return handleImpersonate(req, tenantId);
   } catch (error: any) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    console.error("POST /api/admin/impersonate error:", error);
+    return NextResponse.json({ error: "Impersonation failed" }, { status: 500 });
   }
 }

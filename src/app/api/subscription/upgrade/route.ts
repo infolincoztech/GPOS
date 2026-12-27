@@ -1,30 +1,19 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
-import jwt from "jsonwebtoken";
+import { requireSuperAdmin } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 
-const JWT_SECRET = process.env.JWT_SECRET || "licoz_pos_jwt_super_secret_2026_xK9mP3qR7vN2wL8";
-
-function getAuth(req: NextRequest) {
-  const token = req.cookies.get("token")?.value;
-  if (!token) return null;
-  try { return jwt.verify(token, JWT_SECRET) as any; } catch { return null; }
-}
-
 export async function POST(req: NextRequest) {
-  const decoded = getAuth(req);
-  if (!decoded) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-
-  if (!["TENANT_ADMIN", "SUPER_ADMIN"].includes(decoded.role)) {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-  }
+  const admin = requireSuperAdmin(req);
+  if (!admin) return NextResponse.json({ error: "Forbidden: Super admin required" }, { status: 403 });
 
   try {
-    const { planId } = await req.json();
+    const { planId, tenantId: bodyTenantId } = await req.json();
     if (!planId) return NextResponse.json({ error: "planId is required" }, { status: 400 });
 
-    const tenantId = decoded.tenantId;
+    const tenantId = bodyTenantId || admin.tenantId;
+    if (!tenantId) return NextResponse.json({ error: "tenantId is required" }, { status: 400 });
 
     // Check plan exists
     const plan = await prisma.subscriptionPlan.findUnique({ where: { id: planId } });

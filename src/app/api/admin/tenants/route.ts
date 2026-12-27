@@ -1,11 +1,15 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import bcrypt from "bcryptjs";
+import { requireSuperAdmin } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 
 // List Tenants
-export async function GET() {
+export async function GET(req: NextRequest) {
+  if (!requireSuperAdmin(req)) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
   try {
     const tenants = await prisma.tenant.findMany({
       include: {
@@ -20,12 +24,16 @@ export async function GET() {
     });
     return NextResponse.json(tenants);
   } catch (error: any) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    console.error("GET /api/admin/tenants error:", error);
+    return NextResponse.json({ error: "Failed to load tenants" }, { status: 500 });
   }
 }
 
 // Create Tenant + Admin User + Branch + Subscription
 export async function POST(req: NextRequest) {
+  if (!requireSuperAdmin(req)) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
   try {
     const body = await req.json();
     const { name, email, phone, address, planId, adminPassword } = body;
@@ -98,7 +106,7 @@ export async function POST(req: NextRequest) {
     // 2. Create TENANT_ADMIN user for this tenant
     if (email) {
       const password = adminPassword || "admin123";
-      const hashed = await bcrypt.hash(password, 10);
+      const hashed = await bcrypt.hash(password, 12);
 
       await prisma.user.create({
         data: {
@@ -141,7 +149,7 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json(tenant);
   } catch (error: any) {
-    console.error(error);
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    console.error("POST /api/admin/tenants error:", error);
+    return NextResponse.json({ error: "Failed to create tenant" }, { status: 500 });
   }
 }

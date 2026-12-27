@@ -4,10 +4,13 @@ import bcrypt from "bcryptjs";
 
 export const dynamic = "force-dynamic";
 
-const SETUP_SECRET = process.env.SETUP_SECRET || "licoz-setup-init-2026";
-const SUPER_ADMIN_EMAIL = "linoctech@gmail.com";
+const SETUP_SECRET = process.env.SETUP_SECRET;
+const SUPER_ADMIN_EMAIL = process.env.SUPER_ADMIN_EMAIL;
 
 export async function GET(req: NextRequest) {
+  if (!SETUP_SECRET) {
+    return NextResponse.json({ error: "Setup is disabled (SETUP_SECRET not set)." }, { status: 503 });
+  }
   const { searchParams } = new URL(req.url);
   if (searchParams.get("secret") !== SETUP_SECRET) {
     return NextResponse.json({ error: "Unauthorized." }, { status: 401 });
@@ -93,8 +96,14 @@ export async function GET(req: NextRequest) {
     }
 
     // 3. Super Admin
-    const superAdminPassword = process.env.SUPER_ADMIN_PASSWORD || "Lincoz@Tech-2";
-    const hashedPassword = await bcrypt.hash(superAdminPassword, 10);
+    const superAdminPassword = process.env.SUPER_ADMIN_PASSWORD;
+    if (!SUPER_ADMIN_EMAIL || !superAdminPassword) {
+      return NextResponse.json(
+        { error: "SUPER_ADMIN_EMAIL and SUPER_ADMIN_PASSWORD env vars are required." },
+        { status: 500 }
+      );
+    }
+    const hashedPassword = await bcrypt.hash(superAdminPassword, 12);
 
     const existing = await prisma.user.findFirst({ where: { email: SUPER_ADMIN_EMAIL } });
     if (!existing) {
@@ -120,7 +129,7 @@ export async function GET(req: NextRequest) {
       plansCount: planList.length,
     });
   } catch (error: any) {
-    console.error(error);
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    console.error("GET /api/admin/setup error:", error);
+    return NextResponse.json({ error: "System initialization failed" }, { status: 500 });
   }
 }
