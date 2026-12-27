@@ -58,7 +58,7 @@ import axios from "axios";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 
-const COLORS = ["#3b82f6", "#10b981", "#f59e0b", "#ef4444", "#8b5cf6", "#ec4899", "#06b6d4"];
+const COLORS = ["#18181b", "#10b981", "#f59e0b", "#ef4444", "#8b5cf6", "#ec4899", "#06b6d4"];
 
 export default function FinancePage() {
   const [month, setMonth] = useState(new Date().toISOString().slice(0, 7));
@@ -359,7 +359,7 @@ export default function FinancePage() {
                   contentStyle={{ borderRadius: "14px", border: "none", boxShadow: "0 10px 15px -3px rgb(0 0 0 / 0.1)", padding: "10px" }}
                   formatter={(v: any, name: any) => [`PKR ${Number(v).toFixed(2)}`, name === "revenue" ? "Revenue" : "Expenses"]}
                 />
-                <Bar dataKey="revenue" fill="#3b82f6" radius={[6, 6, 0, 0]} />
+                <Bar dataKey="revenue" fill="#18181b" radius={[6, 6, 0, 0]} />
                 <Bar dataKey="expenses" fill="#f43f5e" radius={[6, 6, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>

@@ -18,7 +18,7 @@ const config = {
   plugins: {
     SplashScreen: {
       launchShowDuration: 1500,
-      backgroundColor: "#2563eb",
+      backgroundColor: "#09090b",
       showSpinner: false,
       androidScaleType: "CENTER_CROP",
     },

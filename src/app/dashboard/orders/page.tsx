@@ -309,7 +309,7 @@ export default function OrdersPage() {
             padding: 0;
           }
           .header {
-            border-bottom: 2px solid #2563eb;
+            border-bottom: 2px solid #18181b;
             padding-bottom: 6px;
             margin-bottom: 8px;
             display: flex;
@@ -355,8 +355,8 @@ export default function OrdersPage() {
             text-align: center;
           }
           .metric-card.net-sales {
-            background-color: #eff6ff;
-            border-color: #bfdbfe;
+            background-color: #f4f4f5;
+            border-color: #d4d4d8;
           }
           .metric-label {
             font-size: 7.5px;
@@ -372,7 +372,7 @@ export default function OrdersPage() {
             margin-top: 1px;
           }
           .metric-card.net-sales .metric-value {
-            color: #2563eb;
+            color: #18181b;
           }
           .section-title {
             font-size: 10px;

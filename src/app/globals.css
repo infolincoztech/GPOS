@@ -29,6 +29,19 @@
   --color-card: hsl(var(--card));
   --color-card-foreground: hsl(var(--card-foreground));
 
+  /* Remap blue utilities across the app to a crisp black/zinc palette */
+  --color-blue-50: #f4f4f5;
+  --color-blue-100: #e4e4e7;
+  --color-blue-200: #d4d4d8;
+  --color-blue-300: #a1a1aa;
+  --color-blue-400: #71717a;
+  --color-blue-500: #3f3f46;
+  --color-blue-600: #18181b;
+  --color-blue-700: #09090b;
+  --color-blue-800: #09090b;
+  --color-blue-900: #000000;
+  --color-blue-950: #000000;
+
   --radius-lg: var(--radius);
   --radius-md: calc(var(--radius) - 2px);
   --radius-sm: calc(var(--radius) - 4px);
@@ -74,8 +87,8 @@
     --popover: 0 0% 100%;
     --popover-foreground: 222.2 84% 4.9%;
 
-    --primary: 221.2 83.2% 53.3%; /* Premium Blue (approx #3b82f6) */
-    --primary-foreground: 210 40% 98%;
+    --primary: 240 5.9% 10%; /* Rich black */
+    --primary-foreground: 0 0% 98%;
 
     --secondary: 210 40% 96.1%;
     --secondary-foreground: 222.2 47.4% 11.2%;
@@ -91,7 +104,7 @@
 
     --border: 214.3 31.8% 91.4%;
     --input: 214.3 31.8% 91.4%;
-    --ring: 221.2 83.2% 53.3%;
+    --ring: 240 5.9% 10%;
 
     --radius: 0.75rem;
   }
@@ -106,8 +119,8 @@
     --popover: 222.2 84% 4.9%;
     --popover-foreground: 210 40% 98%;
 
-    --primary: 217.2 91.2% 59.8%;
-    --primary-foreground: 210 40% 98%;
+    --primary: 0 0% 98%;
+    --primary-foreground: 240 5.9% 10%;
 
     --secondary: 217.2 32.6% 17.5%;
     --secondary-foreground: 210 40% 98%;
@@ -123,7 +136,7 @@
 
     --border: 217.2 32.6% 17.5%;
     --input: 217.2 32.6% 17.5%;
-    --ring: 224.3 76.3% 48%;
+    --ring: 240 4.9% 83.9%;
   }
 }
 
