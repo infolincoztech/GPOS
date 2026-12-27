@@ -13,6 +13,7 @@ import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
+import { uploadImageFile } from "@/lib/upload";
 import axios from "axios";
 import { toast } from "sonner";
 
@@ -596,11 +597,14 @@ export default function RestaurantPage() {
                   onChange={async (e) => {
                     const file = e.target.files?.[0];
                     if (file) {
-                      const reader = new FileReader();
-                      reader.onloadend = () => {
-                        setNewDeal({ ...newDeal, image: reader.result as string });
-                      };
-                      reader.readAsDataURL(file);
+                      const toastId = toast.loading("Uploading deal photo...");
+                      try {
+                        const url = await uploadImageFile(file, "deals", { maxSize: 600 });
+                        setNewDeal({ ...newDeal, image: url });
+                        toast.success("Deal photo uploaded", { id: toastId });
+                      } catch (err: any) {
+                        toast.error(err.message || "Upload failed", { id: toastId });
+                      }
                     }
                   }} />
               </div>
@@ -726,11 +730,14 @@ export default function RestaurantPage() {
                     onChange={async (e) => {
                       const file = e.target.files?.[0];
                       if (file) {
-                        const reader = new FileReader();
-                        reader.onloadend = () => {
-                          setEditDeal({ ...editDeal, image: reader.result as string });
-                        };
-                        reader.readAsDataURL(file);
+                        const toastId = toast.loading("Uploading deal photo...");
+                        try {
+                          const url = await uploadImageFile(file, "deals", { maxSize: 600 });
+                          setEditDeal({ ...editDeal, image: url });
+                          toast.success("Deal photo uploaded", { id: toastId });
+                        } catch (err: any) {
+                          toast.error(err.message || "Upload failed", { id: toastId });
+                        }
                       }
                     }} />
                 </div>

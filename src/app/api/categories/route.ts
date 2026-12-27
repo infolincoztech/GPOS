@@ -19,7 +19,7 @@ export async function GET(req: NextRequest) {
       orderBy: { name: "asc" },
     });
 
-    setCached(cacheKey, categories, 60000);
+    setCached(cacheKey, categories, 300000);
     return NextResponse.json(categories);
   } catch (error: any) {
     console.error("GET Categories Error:", error);

@@ -23,6 +23,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import axios from "axios";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
+import { uploadImageFile } from "@/lib/upload";
 
 export default function SettingsPage() {
   const [user, setUser] = useState<any>(null);
@@ -312,45 +313,22 @@ export default function SettingsPage() {
                               type="file"
                               accept="image/png, image/jpeg, image/jpg, image/webp"
                               className="hidden"
-                              onChange={(e) => {
+                              onChange={async (e) => {
                                 const file = e.target.files?.[0];
                                 e.target.value = "";
                                 if (file) {
-                                  const reader = new FileReader();
-                                  reader.onload = (ev) => {
-                                    const dataUrl = ev.target?.result as string;
-                                    const img = new Image();
-                                    img.onload = () => {
-                                      const canvas = document.createElement("canvas");
-                                      const maxSize = 240;
-                                      let { width, height } = img;
-                                      if (width > height) {
-                                        if (width > maxSize) {
-                                          height = Math.round((height * maxSize) / width);
-                                          width = maxSize;
-                                        }
-                                      } else {
-                                        if (height > maxSize) {
-                                          width = Math.round((width * maxSize) / height);
-                                          height = maxSize;
-                                        }
-                                      }
-                                      canvas.width = width;
-                                      canvas.height = height;
-                                      const ctx = canvas.getContext("2d");
-                                      if (ctx) {
-                                        ctx.drawImage(img, 0, 0, width, height);
-                                        setBusinessForm((prev) => ({
-                                          ...prev,
-                                          logoUrl: canvas.toDataURL("image/png", 0.9),
-                                        }));
-                                      } else {
-                                        setBusinessForm((prev) => ({ ...prev, logoUrl: dataUrl }));
-                                      }
-                                    };
-                                    img.src = dataUrl;
-                                  };
-                                  reader.readAsDataURL(file);
+                                  const toastId = toast.loading("Uploading logo...");
+                                  try {
+                                    const url = await uploadImageFile(file, "logos", {
+                                      maxSize: 240,
+                                      mimeType: "image/png",
+                                      quality: 0.9,
+                                    });
+                                    setBusinessForm((prev) => ({ ...prev, logoUrl: url }));
+                                    toast.success("Logo uploaded", { id: toastId });
+                                  } catch (err: any) {
+                                    toast.error(err.message || "Logo upload failed", { id: toastId });
+                                  }
                                 }
                               }}
                             />

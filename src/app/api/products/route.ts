@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import { requireTenantUser } from "@/lib/auth";
 import { getCached, setCached, invalidateTenantCache } from "@/lib/cache";
+import { PRODUCT_LIST_SELECT, fetchPosProducts } from "@/lib/queries";
 
 export const dynamic = "force-dynamic";
 
@@ -12,8 +13,12 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ error: "Unauthorized: Please log in again." }, { status: 401 });
     }
 
-    const lite = req.nextUrl.searchParams.get("lite") === "1";
-    const cacheKey = `tenant:${user.tenantId}:products${lite ? ":lite" : ""}`;
+    const params = req.nextUrl.searchParams;
+    const lite = params.get("lite") === "1";
+    const pos = params.get("pos") === "1";
+    const imagesOnly = params.get("images") === "1";
+    const variant = lite ? ":lite" : pos ? ":pos" : imagesOnly ? ":images" : "";
+    const cacheKey = `tenant:${user.tenantId}:products${variant}`;
     const cached = getCached<any>(cacheKey);
     if (cached) {
       return NextResponse.json(cached);
@@ -25,28 +30,33 @@ export async function GET(req: NextRequest) {
         select: { id: true, name: true, costPrice: true },
         orderBy: { name: "asc" },
       });
-      setCached(cacheKey, products, 30000);
+      setCached(cacheKey, products, 300000);
       return NextResponse.json(products);
+    }
+
+    if (pos) {
+      const products = await fetchPosProducts(user.tenantId);
+      setCached(cacheKey, products, 300000);
+      return NextResponse.json(products);
+    }
+
+    if (imagesOnly) {
+      const rows = await prisma.$queryRaw<Array<{ id: string; image: string }>>`
+        SELECT id, image
+        FROM "Product"
+        WHERE "tenantId" = ${user.tenantId} AND image LIKE 'data:%'
+      `;
+      setCached(cacheKey, rows, 300000);
+      return NextResponse.json(rows);
     }
 
     const products = await prisma.product.findMany({
       where: { tenantId: user.tenantId },
-      include: {
-        category: true,
-        batches: {
-          orderBy: { expiryDate: "asc" },
-        },
-        dealItems: {
-          include: {
-            product: true,
-            category: true,
-          },
-        },
-      },
+      select: PRODUCT_LIST_SELECT,
       orderBy: { name: "asc" },
     });
 
-    setCached(cacheKey, products, 30000);
+    setCached(cacheKey, products, 300000);
     return NextResponse.json(products);
   } catch (error: any) {
     console.error("GET Products Critical Error:", error);

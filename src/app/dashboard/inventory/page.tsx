@@ -36,45 +36,9 @@ import {
 import { toast } from "sonner";
 import axios from "axios";
 import { cn } from "@/lib/utils";
+import { uploadImageFile } from "@/lib/upload";
 
 const emptyProduct = { name: "", price: "", stock: "", sku: "", barcode: "", categoryId: "", image: "", formula: "", location: "" };
-
-const compressImageFile = (file: File, maxSize = 400): Promise<string> => {
-  return new Promise((resolve) => {
-    const reader = new FileReader();
-    reader.onload = (e) => {
-      const dataUrl = e.target?.result as string;
-      const img = new Image();
-      img.onload = () => {
-        const canvas = document.createElement("canvas");
-        let { width, height } = img;
-        if (width > height) {
-          if (width > maxSize) {
-            height = Math.round((height * maxSize) / width);
-            width = maxSize;
-          }
-        } else {
-          if (height > maxSize) {
-            width = Math.round((width * maxSize) / height);
-            height = maxSize;
-          }
-        }
-        canvas.width = width;
-        canvas.height = height;
-        const ctx = canvas.getContext("2d");
-        if (ctx) {
-          ctx.drawImage(img, 0, 0, width, height);
-          resolve(canvas.toDataURL("image/webp", 0.8));
-        } else {
-          resolve(dataUrl);
-        }
-      };
-      img.onerror = () => resolve(dataUrl);
-      img.src = dataUrl;
-    };
-    reader.readAsDataURL(file);
-  });
-};
 
 export default function InventoryPage() {
   const [products, setProducts] = useState<any[]>([]);
@@ -798,8 +762,14 @@ export default function InventoryPage() {
                     onChange={async (e) => {
                       const file = e.target.files?.[0];
                       if (file) {
-                        const compressed = await compressImageFile(file);
-                        setNewProduct({ ...newProduct, image: compressed });
+                        const toastId = toast.loading("Uploading image...");
+                        try {
+                          const url = await uploadImageFile(file, "products", { maxSize: 400 });
+                          setNewProduct({ ...newProduct, image: url });
+                          toast.success("Image uploaded", { id: toastId });
+                        } catch (err: any) {
+                          toast.error(err.message || "Image upload failed", { id: toastId });
+                        }
                       }
                     }}
                   />
@@ -977,8 +947,14 @@ export default function InventoryPage() {
                       onChange={async (e) => {
                         const file = e.target.files?.[0];
                         if (file) {
-                          const compressed = await compressImageFile(file);
-                          setEditProduct({ ...editProduct, image: compressed });
+                          const toastId = toast.loading("Uploading image...");
+                          try {
+                            const url = await uploadImageFile(file, "products", { maxSize: 400 });
+                            setEditProduct({ ...editProduct, image: url });
+                            toast.success("Image uploaded", { id: toastId });
+                          } catch (err: any) {
+                            toast.error(err.message || "Image upload failed", { id: toastId });
+                          }
                         }
                       }}
                     />

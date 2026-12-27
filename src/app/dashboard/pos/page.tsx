@@ -186,7 +186,7 @@ function POSContent() {
       }
 
       const [pRes, catRes, authRes] = await Promise.all([
-        axios.get("/api/products").catch(e => { console.error("POS: Products fail", e); return { data: null }; }),
+        axios.get("/api/products?pos=1").catch(e => { console.error("POS: Products fail", e); return { data: null }; }),
         axios.get("/api/categories").catch(e => { console.error("POS: Categories fail", e); return { data: null }; }),
         axios.get("/api/auth/me").catch(e => { console.error("POS: Auth fail", e); return { data: {} }; }),
       ]);
@@ -196,9 +196,10 @@ function POSContent() {
 
       setProducts(fetchedProducts);
       setCategories(fetchedCategories);
+      // Now compact (no base64 blobs) so localStorage caching succeeds for 0ms next-visit hydration
       cacheCatalogLocally(fetchedProducts, fetchedCategories);
 
-      if (authRes.data) {
+      if (authRes.data?.id) {
         setCurrentUser(authRes.data);
         setTenantSettings(authRes.data.tenant);
 
@@ -208,6 +209,22 @@ function POSContent() {
         }
       }
       setLoading(false);
+
+      // Avoid firing protected follow-up calls if user is logged out
+      if (!authRes.data?.id) return;
+
+      // Lazy-hydrate legacy base64 images in the background so POS stays instant
+      if (fetchedProducts.some((p: any) => p.hasDataImage)) {
+        axios.get("/api/products?images=1")
+          .then((imgRes) => {
+            if (!Array.isArray(imgRes.data) || imgRes.data.length === 0) return;
+            const imgMap = new Map<string, string>(imgRes.data.map((r: any) => [r.id, r.image]));
+            setProducts((prev) =>
+              prev.map((p: any) => (imgMap.has(p.id) ? { ...p, image: imgMap.get(p.id) } : p))
+            );
+          })
+          .catch(() => {});
+      }
 
       // Load secondary data in background without blocking POS UI
       Promise.all([

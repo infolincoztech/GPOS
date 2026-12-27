@@ -3,6 +3,7 @@ import prisma from "@/lib/prisma";
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 import { setCached } from "@/lib/cache";
+import { fetchPosProducts } from "@/lib/queries";
 import { checkRateLimit } from "@/lib/rate-limit";
 
 export const dynamic = "force-dynamic";
@@ -129,27 +130,17 @@ export async function POST(req: NextRequest) {
     // Cache user profile so immediate post-login /api/auth/me calls return in <5ms
     setCached(`user:${user.id}`, userPayload, 60000);
 
-    // Fire-and-forget pre-warm of tenant products & categories cache on login
+    // Fire-and-forget pre-warm of fast base64-free POS products & categories cache on login
     if (user.tenantId) {
       const tId = user.tenantId;
       Promise.all([
-        prisma.product
-          .findMany({
-            where: { tenantId: tId },
-            include: {
-              category: true,
-              batches: { orderBy: { expiryDate: "asc" } },
-              dealItems: { include: { product: true, category: true } },
-            },
-            orderBy: { name: "asc" },
-          })
-          .then((prods) => setCached(`tenant:${tId}:products`, prods, 30000)),
+        fetchPosProducts(tId).then((prods) => setCached(`tenant:${tId}:products:pos`, prods, 300000)),
         prisma.category
           .findMany({
             where: { tenantId: tId },
-            include: { _count: { select: { products: true } } },
+            orderBy: { name: "asc" },
           })
-          .then((cats) => setCached(`tenant:${tId}:categories`, cats, 30000)),
+          .then((cats) => setCached(`tenant:${tId}:categories`, cats, 300000)),
       ]).catch(() => {});
     }
 
