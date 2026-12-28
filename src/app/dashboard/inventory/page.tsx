@@ -13,7 +13,9 @@ import {
   Layers,
   Download,
   Upload,
-  AlertCircle
+  AlertCircle,
+  Printer,
+  Wand2
 } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
@@ -37,6 +39,7 @@ import { toast } from "sonner";
 import axios from "axios";
 import { cn } from "@/lib/utils";
 import { uploadImageFile } from "@/lib/upload";
+import { generateInternalEan13, printThermalBarcodeLabel } from "@/lib/barcode";
 
 const emptyProduct = { name: "", price: "", stock: "", sku: "", barcode: "", categoryId: "", image: "", formula: "", location: "" };
 
@@ -645,6 +648,32 @@ export default function InventoryPage() {
                               </Button>
                             )}
 
+                            {product.type !== "DEAL" && product.barcode && (
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                title="Print thermal barcode label (50×25mm)"
+                                className="text-slate-600 hover:bg-slate-100 rounded-xl h-8 w-8 flex items-center justify-center"
+                                onClick={() => {
+                                  const input = window.prompt(`Number of labels to print for "${product.name}":`, "1");
+                                  if (input === null) return;
+                                  const copies = parseInt(input, 10);
+                                  if (!Number.isFinite(copies) || copies < 1) {
+                                    toast.error("Enter a valid number of copies");
+                                    return;
+                                  }
+                                  const ok = printThermalBarcodeLabel({
+                                    name: product.name,
+                                    barcode: product.barcode,
+                                    copies,
+                                  });
+                                  if (!ok) toast.error("Allow pop-ups to print barcode labels");
+                                }}
+                              >
+                                <Printer className="w-4 h-4" />
+                              </Button>
+                            )}
+
                             <Button
                               variant="ghost"
                               size="icon"
@@ -829,8 +858,17 @@ export default function InventoryPage() {
                     value={newProduct.sku} onChange={e => setNewProduct({ ...newProduct, sku: e.target.value })} />
                 </div>
                 <div className="space-y-2">
-                  <label className="text-[11px] font-black text-slate-400 uppercase tracking-[0.2em] ml-1">Barcode</label>
-                  <Input placeholder="Scan barcode" className="h-14 rounded-2xl bg-slate-50 border-slate-100 text-lg font-bold px-5"
+                  <div className="flex items-center justify-between">
+                    <label className="text-[11px] font-black text-slate-400 uppercase tracking-[0.2em] ml-1">Barcode</label>
+                    <button
+                      type="button"
+                      onClick={() => setNewProduct({ ...newProduct, barcode: generateInternalEan13() })}
+                      className="text-[11px] font-bold text-blue-600 hover:underline flex items-center gap-1"
+                    >
+                      <Wand2 className="w-3 h-3" /> Generate
+                    </button>
+                  </div>
+                  <Input placeholder="Auto-generated if empty" className="h-14 rounded-2xl bg-slate-50 border-slate-100 text-lg font-bold px-5"
                     value={newProduct.barcode} onChange={e => setNewProduct({ ...newProduct, barcode: e.target.value })} />
                 </div>
               </div>
@@ -1014,8 +1052,17 @@ export default function InventoryPage() {
                       value={editProduct.sku || ""} onChange={e => setEditProduct({ ...editProduct, sku: e.target.value })} />
                   </div>
                   <div className="space-y-2">
-                    <label className="text-[11px] font-black text-slate-400 uppercase tracking-[0.2em] ml-1">Barcode</label>
-                    <Input className="h-14 rounded-2xl bg-slate-50 border-slate-100 text-lg font-bold px-5"
+                    <div className="flex items-center justify-between">
+                      <label className="text-[11px] font-black text-slate-400 uppercase tracking-[0.2em] ml-1">Barcode</label>
+                      <button
+                        type="button"
+                        onClick={() => setEditProduct({ ...editProduct, barcode: generateInternalEan13() })}
+                        className="text-[11px] font-bold text-blue-600 hover:underline flex items-center gap-1"
+                      >
+                        <Wand2 className="w-3 h-3" /> Generate
+                      </button>
+                    </div>
+                    <Input placeholder="Scan or generate" className="h-14 rounded-2xl bg-slate-50 border-slate-100 text-lg font-bold px-5"
                       value={editProduct.barcode || ""} onChange={e => setEditProduct({ ...editProduct, barcode: e.target.value })} />
                   </div>
                 </div>

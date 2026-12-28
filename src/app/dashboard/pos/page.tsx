@@ -1738,7 +1738,23 @@ function POSContent() {
             <div className="relative flex-1">
               <Search className="absolute left-3 top-2.5 sm:top-3 w-5 h-5 text-slate-400" />
               <Input placeholder={hasPharmacy ? "Search medicine, formula or scan barcode..." : isRestaurant ? (isBakery ? "Search cakes, bakery items or scan barcode..." : "Search food, deals or scan barcode...") : isGym ? "Search memberships, supplements, drinks or scan barcode..." : "Search products or scan barcode..."} className="pl-10 h-10 sm:h-11 rounded-xl bg-slate-50 border-none focus:ring-2 focus:ring-blue-100"
-                value={search} onChange={(e) => setSearch(e.target.value)} />
+                value={search} onChange={(e) => setSearch(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key !== "Enter") return;
+                  const code = search.trim().toLowerCase();
+                  if (!code) return;
+                  const matched = products.find(
+                    (p) =>
+                      String(p.barcode || "").toLowerCase() === code ||
+                      String(p.sku || "").toLowerCase() === code
+                  );
+                  if (matched) {
+                    e.preventDefault();
+                    addToCart(matched);
+                    setSearch("");
+                    toast.success(`Added ${matched.name}`);
+                  }
+                }} />
             </div>
             <Button
               type="button"

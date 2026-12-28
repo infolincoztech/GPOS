@@ -3,6 +3,7 @@ import prisma from "@/lib/prisma";
 import { requireTenantUser } from "@/lib/auth";
 import { getCached, setCached, invalidateTenantCache } from "@/lib/cache";
 import { PRODUCT_LIST_SELECT, fetchPosProducts } from "@/lib/queries";
+import { generateInternalEan13 } from "@/lib/barcode";
 
 export const dynamic = "force-dynamic";
 
@@ -262,6 +263,22 @@ export async function POST(req: NextRequest) {
       }
     }
 
+    let resolvedBarcode = typeof barcode === "string" && barcode.trim() ? barcode.trim() : null;
+    if (!resolvedBarcode && (type || "STANDARD") !== "DEAL") {
+      // Auto-generate a unique internal EAN-13 barcode per tenant when left blank
+      for (let attempt = 0; attempt < 10; attempt++) {
+        const candidate = generateInternalEan13();
+        const exists = await prisma.product.findFirst({
+          where: { tenantId: user.tenantId, barcode: candidate },
+          select: { id: true },
+        });
+        if (!exists) {
+          resolvedBarcode = candidate;
+          break;
+        }
+      }
+    }
+
     const data: any = {
       name,
       price: computedPrice,
@@ -270,7 +287,7 @@ export async function POST(req: NextRequest) {
       stock: computedStock,
       categoryId: resolvedCategoryId,
       sku,
-      barcode,
+      barcode: resolvedBarcode,
       image,
       formula,
       description,
