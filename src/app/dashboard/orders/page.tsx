@@ -858,7 +858,12 @@ export default function OrdersPage() {
       params.showClosed = showClosed;
 
       const res = await axios.get("/api/orders", { params });
-      setOrders(res.data.orders);
+      const tenantInfo = res.data.tenant || null;
+      setOrders(
+        Array.isArray(res.data.orders)
+          ? res.data.orders.map((o: any) => ({ ...o, tenant: o.tenant || tenantInfo }))
+          : []
+      );
       setTotal(res.data.total);
     } catch (err: any) {
       console.error("fetchOrders error:", err);

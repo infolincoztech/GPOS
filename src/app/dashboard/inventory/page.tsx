@@ -107,16 +107,31 @@ export default function InventoryPage() {
 
   const fetchAll = async () => {
     try {
+      // Load compact base64-free catalog first so Inventory renders immediately
       const [pRes, cRes] = await Promise.all([
-        axios.get("/api/products"),
+        axios.get("/api/products?pos=1"),
         axios.get("/api/categories")
       ]);
-      setProducts(Array.isArray(pRes.data) ? pRes.data : []);
+      const fetchedProducts = Array.isArray(pRes.data) ? pRes.data : [];
+      setProducts(fetchedProducts);
       setCategories(Array.isArray(cRes.data) ? cRes.data : []);
+      setLoading(false);
+
+      // Lazy-hydrate legacy base64 thumbnails in the background (stops once migrated)
+      if (fetchedProducts.some((p: any) => p.hasDataImage)) {
+        axios.get("/api/products?images=1")
+          .then((imgRes) => {
+            if (!Array.isArray(imgRes.data) || imgRes.data.length === 0) return;
+            const imgMap = new Map<string, string>(imgRes.data.map((r: any) => [r.id, r.image]));
+            setProducts((prev) =>
+              prev.map((p: any) => (imgMap.has(p.id) ? { ...p, image: imgMap.get(p.id) } : p))
+            );
+          })
+          .catch(() => {});
+      }
     } catch (err: any) {
       console.error("Inventory fetch error:", err);
       toast.error("Connectivity issue: " + (err.response?.data?.error || "Failed to load data"));
-    } finally {
       setLoading(false);
     }
   };

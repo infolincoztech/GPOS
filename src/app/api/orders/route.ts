@@ -163,7 +163,7 @@ export async function GET(req: NextRequest) {
     const cached = getCached<any>(cacheKey);
     if (cached) return NextResponse.json(cached);
 
-    const [orders, total] = await Promise.all([
+    const [orders, total, tenant] = await Promise.all([
       prisma.order.findMany({
         where,
         include: {
@@ -171,31 +171,32 @@ export async function GET(req: NextRequest) {
           user: { select: { name: true } },
           customer: { select: { name: true, phone: true } },
           table: { select: { name: true } },
-          tenant: {
-            select: {
-              name: true,
-              logoUrl: true,
-              ntn: true,
-              strn: true,
-              receiptAddressString: true,
-              receiptWhatsAppString: true,
-              receiptEasyPaisaString: true,
-              receiptJazzCashString: true,
-              receiptRaastString: true,
-              receiptBankString: true,
-              cashierPrinterIp: true,
-              cashierPrinterPort: true,
-            },
-          },
         },
         orderBy: { createdAt: "desc" },
         skip,
         take: limit,
       }),
       prisma.order.count({ where }),
+      prisma.tenant.findUnique({
+        where: { id: tenantId },
+        select: {
+          name: true,
+          logoUrl: true,
+          ntn: true,
+          strn: true,
+          receiptAddressString: true,
+          receiptWhatsAppString: true,
+          receiptEasyPaisaString: true,
+          receiptJazzCashString: true,
+          receiptRaastString: true,
+          receiptBankString: true,
+          cashierPrinterIp: true,
+          cashierPrinterPort: true,
+        },
+      }),
     ]);
 
-    const payload = { orders, total, page, limit };
+    const payload = { orders, total, page, limit, tenant };
     setCached(cacheKey, payload, 15000);
     return NextResponse.json(payload);
   } catch (error: any) {
