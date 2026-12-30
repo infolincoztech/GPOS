@@ -178,7 +178,7 @@ export async function POST(req: NextRequest) {
     }
 
     data += "\n" + boldOn + "THANK YOU FOR YOUR VISIT\n" + boldOff;
-    data += "Powered by Lincoz Tech\n\n\n\n\n";
+    data += "To get software Contact LincozTech:0323-5323766\n\n\n\n\n";
     data += cut;
 
     // Send to printer via TCP socket

@@ -1510,7 +1510,7 @@ function POSContent() {
           <p style="font-weight: bold; margin: 0;">${hasPharmacy ? "GET WELL SOON!" : isGym ? "STAY FIT, STAY HEALTHY!" : isBakery ? "THANK YOU FOR SWEETENING YOUR DAY!" : "THANK YOU FOR YOUR VISIT"}</p>
           ${hasPharmacy ? `<p style="font-size: 8px; margin: 4px 0 0 0;">Medicines are non-refundable/refundable as per law.</p>` : ""}
           ${isGym ? `<p style="font-size: 8px; margin: 4px 0 0 0;">Memberships & items are non-refundable.</p>` : ""}
-          <p style="color: #000000; margin-top: 4px; margin-bottom: 0; font-size: 9px;">Powered by Lincoz Tech</p>
+          <p style="color: #000000; margin-top: 4px; margin-bottom: 0; font-size: 9px;">To get software Contact LincozTech:0323-5323766</p>
         </div>
         <div style="height: 90px;"></div>
       </div>
@@ -3042,7 +3042,7 @@ function POSContent() {
                           Memberships & items are non-refundable.
                         </p>
                       )}
-                      <p style={{ color: "#000000", marginTop: "4px", marginBottom: "0", fontSize: "9px" }}>Powered by Lincoz Tech</p>
+                      <p style={{ color: "#000000", marginTop: "4px", marginBottom: "0", fontSize: "9px" }}>To get software Contact LincozTech:0323-5323766</p>
                     </div>
                     {/* Extra bottom padding to feed paper past the physical cutter of thermal printer */}
                     <div style={{ height: "90px" }}></div>

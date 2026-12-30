@@ -779,7 +779,7 @@ export default function OrdersPage() {
         
         <div style="text-align: center; padding-top: 12px; font-size: 10px; font-weight: bold;">
           <p style="font-weight: bold; margin: 0;">THANK YOU FOR YOUR VISIT</p>
-          <p style="color: #000000; margin-top: 4px; margin-bottom: 0; font-size: 9px;">Powered by Lincoz Tech</p>
+          <p style="color: #000000; margin-top: 4px; margin-bottom: 0; font-size: 9px;">To get software Contact LincozTech:0323-5323766</p>
         </div>
         <div style="height: 90px;"></div>
       </div>
@@ -1347,7 +1347,7 @@ export default function OrdersPage() {
                     
                     <div style={{ textAlign: "center", paddingTop: "12px", fontSize: "10px", fontWeight: "bold" }}>
                       <p style={{ fontWeight: "bold", margin: "0" }}>THANK YOU FOR YOUR VISIT</p>
-                      <p style={{ color: "#000000", marginTop: "4px", marginBottom: "0", fontSize: "9px" }}>Powered by Lincoz Tech</p>
+                      <p style={{ color: "#000000", marginTop: "4px", marginBottom: "0", fontSize: "9px" }}>To get software Contact LincozTech:0323-5323766</p>
                     </div>
                     {/* Extra bottom padding to feed paper past the physical cutter of thermal printer */}
                     <div style={{ height: "90px" }}></div>
