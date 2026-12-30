@@ -112,6 +112,7 @@ export async function POST(req: NextRequest) {
         data: {
           name: `${name} Admin`,
           email,
+          phone: phone || null,
           password: hashed,
           role: "TENANT_ADMIN",
           tenantId: tenant.id,
