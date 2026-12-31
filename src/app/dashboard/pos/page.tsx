@@ -247,6 +247,50 @@ function POSContent() {
     loadData();
   }, []);
 
+  // Keep latest barcode handler accessible to global USB scanner listener without re-binding
+  const barcodeHandlerRef = useRef<(rawCode: string) => void>(() => {});
+  const autoScanTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    let buffer = "";
+    let lastKeyTime = 0;
+
+    const onGlobalKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      const tag = target?.tagName?.toLowerCase();
+      // Skip when user is typing in an input/textarea/select (search input has its own handler)
+      if (tag === "input" || tag === "textarea" || tag === "select" || target?.isContentEditable) {
+        return;
+      }
+
+      const now = Date.now();
+      if (now - lastKeyTime > 80) {
+        buffer = "";
+      }
+      lastKeyTime = now;
+
+      if (e.key === "Enter" || e.key === "Tab") {
+        if (buffer.length >= 3) {
+          e.preventDefault();
+          const code = buffer;
+          buffer = "";
+          barcodeHandlerRef.current(code);
+        }
+        return;
+      }
+
+      if (e.key.length === 1 && !e.ctrlKey && !e.altKey && !e.metaKey) {
+        buffer += e.key;
+      }
+    };
+
+    window.addEventListener("keydown", onGlobalKeyDown);
+    return () => {
+      window.removeEventListener("keydown", onGlobalKeyDown);
+      if (autoScanTimerRef.current) clearTimeout(autoScanTimerRef.current);
+    };
+  }, []);
+
   const loadEodStats = async () => {
     setEodLoading(true);
     try {
@@ -749,17 +793,52 @@ function POSContent() {
       }
     }
 
-    if (!isDeal && product.stock <= 0) return toast.error("Out of stock");
-    const existing = cart.find((item) => item.id === product.id);
-    if (existing) {
-      if (!isDeal && existing.quantity >= product.stock) return toast.error("Not enough stock");
-      setCart(cart.map((item) =>
-        item.id === product.id ? { ...item, quantity: item.quantity + 1 } : item
-      ));
-    } else {
-      setCart([...cart, { ...product, quantity: 1 }]);
+    if (!isDeal && product.stock <= 0) {
+      toast.error("Out of stock");
+      return false;
     }
+    const existingSnapshot = cart.find((item) => item.id === product.id);
+    if (!isDeal && existingSnapshot && existingSnapshot.quantity >= product.stock) {
+      toast.error("Not enough stock");
+      return false;
+    }
+    setCart((prev) => {
+      const existing = prev.find((item) => item.id === product.id);
+      if (existing) {
+        if (!isDeal && existing.quantity >= product.stock) return prev;
+        return prev.map((item) =>
+          item.id === product.id ? { ...item, quantity: item.quantity + 1 } : item
+        );
+      }
+      return [...prev, { ...product, quantity: 1 }];
+    });
+    return true;
   };
+
+  const handleBarcodeScanned = (rawCode: string, opts?: { notifyMiss?: boolean }) => {
+    const cleanCode = String(rawCode || "").replace(/[\r\n]+/g, "").trim();
+    if (!cleanCode) return false;
+    const key = cleanCode.toLowerCase();
+    const matched = products.find(
+      (p) =>
+        String(p.barcode || "").trim().toLowerCase() === key ||
+        String(p.sku || "").trim().toLowerCase() === key
+    );
+    if (!matched) {
+      if (opts?.notifyMiss !== false) {
+        toast.error(`No product found for barcode: ${cleanCode}`);
+      }
+      return false;
+    }
+    const added = addToCart(matched);
+    setSearch("");
+    if (added) {
+      toast.success(`Added ${matched.name}`);
+    }
+    return true;
+  };
+
+  barcodeHandlerRef.current = (code: string) => handleBarcodeScanned(code);
 
   const addSizeToCart = (product: any, size: any) => {
     const cartId = `${product.id}-${size.sizeName}`;
@@ -1738,21 +1817,35 @@ function POSContent() {
             <div className="relative flex-1">
               <Search className="absolute left-3 top-2.5 sm:top-3 w-5 h-5 text-slate-400" />
               <Input placeholder={hasPharmacy ? "Search medicine, formula or scan barcode..." : isRestaurant ? (isBakery ? "Search cakes, bakery items or scan barcode..." : "Search food, deals or scan barcode...") : isGym ? "Search memberships, supplements, drinks or scan barcode..." : "Search products or scan barcode..."} className="pl-10 h-10 sm:h-11 rounded-xl bg-slate-50 border-none focus:ring-2 focus:ring-blue-100"
-                value={search} onChange={(e) => setSearch(e.target.value)}
+                value={search}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setSearch(val);
+                  if (autoScanTimerRef.current) clearTimeout(autoScanTimerRef.current);
+                  // Fallback for USB scanners configured without an Enter suffix (exact barcode match >= 6 chars)
+                  const trimmed = val.trim().toLowerCase();
+                  if (trimmed.length >= 6) {
+                    autoScanTimerRef.current = setTimeout(() => {
+                      const exact = products.find(
+                        (p) => String(p.barcode || "").trim().toLowerCase() === trimmed
+                      );
+                      if (exact) {
+                        handleBarcodeScanned(val, { notifyMiss: false });
+                      }
+                    }, 150);
+                  }
+                }}
                 onKeyDown={(e) => {
-                  if (e.key !== "Enter") return;
-                  const code = search.trim().toLowerCase();
-                  if (!code) return;
-                  const matched = products.find(
-                    (p) =>
-                      String(p.barcode || "").toLowerCase() === code ||
-                      String(p.sku || "").toLowerCase() === code
-                  );
-                  if (matched) {
+                  if (e.key !== "Enter" && e.key !== "Tab") return;
+                  // Read synchronous DOM value (React state can lag behind rapid USB scanner bursts)
+                  const raw = e.currentTarget.value;
+                  if (!raw.trim()) return;
+                  if (autoScanTimerRef.current) clearTimeout(autoScanTimerRef.current);
+                  if (e.key === "Enter") {
                     e.preventDefault();
-                    addToCart(matched);
-                    setSearch("");
-                    toast.success(`Added ${matched.name}`);
+                    handleBarcodeScanned(raw, { notifyMiss: true });
+                  } else if (handleBarcodeScanned(raw, { notifyMiss: false })) {
+                    e.preventDefault();
                   }
                 }} />
             </div>
@@ -1771,17 +1864,9 @@ function POSContent() {
             open={scannerOpen}
             onClose={() => setScannerOpen(false)}
             onScan={(scannedCode) => {
-              const matched = products.find(
-                (p) =>
-                  String(p.barcode || "").toLowerCase() === scannedCode.toLowerCase() ||
-                  String(p.sku || "").toLowerCase() === scannedCode.toLowerCase()
-              );
-              if (matched) {
-                addToCart(matched);
-                toast.success(`Added ${matched.name}`);
-              } else {
+              if (!handleBarcodeScanned(scannedCode, { notifyMiss: false })) {
                 setSearch(scannedCode);
-                toast.info(`Filtered by barcode: ${scannedCode}`);
+                toast.info(`No exact match — filtered by: ${scannedCode}`);
               }
             }}
           />
